@@ -1,0 +1,11 @@
+# secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+CLAUDE.local.md
+.mcp.json
+_backup/
+# python
+__pycache__/
+.venv/
+*.log
