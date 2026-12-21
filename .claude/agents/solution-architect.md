@@ -3,7 +3,7 @@ name: solution-architect
 description: Проектирует архитектуру AI Security Gateway и оформляет ADR в docs/03_architecture_adr.md в рамках утверждённого стека, 12 ГБ ОЗУ и 20–30 ГБ диска.
 model: opus
 disallowedTools: Bash
-maxTurns: 8
+maxTurns: 20
 effort: medium
 ---
 

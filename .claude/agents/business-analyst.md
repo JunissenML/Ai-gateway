@@ -3,7 +3,7 @@ name: business-analyst
 description: Формирует и правит бизнес-требования (docs/01_brd.md), пользовательские истории, сценарии, бизнес-правила и диаграммы для AI Security Gateway.
 model: sonnet
 disallowedTools: Bash
-maxTurns: 10
+maxTurns: 25
 effort: medium
 ---
 

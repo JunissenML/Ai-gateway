@@ -1,9 +1,9 @@
 ---
 name: qa-reviewer
 description: Независимый ревьюер. Проверяет целевой документ один раз за итерацию, исправляет явные ошибки, пишет журнал ревью в docs/reviews/.
-model: opus
+model: sonnet
 disallowedTools: Bash
-maxTurns: 6
+maxTurns: 15
 effort: medium
 ---
 

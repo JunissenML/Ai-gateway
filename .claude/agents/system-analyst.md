@@ -3,7 +3,7 @@ name: system-analyst
 description: Прорабатывает REST API, модель данных, конвейер проверок, UML и NFR в docs/02_srs.md строго в рамках утверждённого стека и горизонта H1.
 model: sonnet
 disallowedTools: Bash
-maxTurns: 10
+maxTurns: 25
 effort: medium
 ---
 
