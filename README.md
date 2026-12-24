@@ -50,11 +50,11 @@ C4Container
     Rel(api, llm, "Маскированный запрос<br/>и ответ модели", "HTTPS (httpx)")
 
     UpdateRelStyle(end_user, client_app, $textColor="#FFFFFF", $lineColor="#CCCCCC")
-    UpdateRelStyle(admin, console, $textColor="#FFFFFF", $lineColor="#CCCCCC")
-    UpdateRelStyle(client_app, api, $textColor="#FFFFFF", $lineColor="#CCCCCC")
-    UpdateRelStyle(console, api, $textColor="#FFFFFF", $lineColor="#CCCCCC")
-    UpdateRelStyle(api, db, $textColor="#FFFFFF", $lineColor="#CCCCCC")
-    UpdateRelStyle(api, llm, $textColor="#FFFFFF", $lineColor="#CCCCCC")
+    UpdateRelStyle(admin, console, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-30")
+    UpdateRelStyle(client_app, api, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-55", $offsetY="-10")
+    UpdateRelStyle(console, api, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-35", $offsetY="22")
+    UpdateRelStyle(api, db, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-35", $offsetY="22")
+    UpdateRelStyle(api, llm, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="45", $offsetY="-15")
 
     UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 ```
