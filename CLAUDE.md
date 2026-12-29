@@ -9,7 +9,7 @@
 ## Ограничения
 - Один ноутбук: Windows, 12 ГБ ОЗУ, без GPU, диск 20–30 ГБ на всё. Работать только в `D:\AI-PROJECT`.
 - Данные только синтетические.
-- Стек: Python 3.12+, FastAPI, uvicorn, Pydantic, pydantic-settings, PostgreSQL (нативно), SQLAlchemy 2.x, psycopg, Alembic, httpx, Natasha и regex, cryptography, bcrypt, pyjwt, Streamlit, Pytest, Locust, `setuptools<81`.
+- Стек: Python 3.12+, FastAPI, uvicorn, Pydantic, pydantic-settings, PostgreSQL (нативно), SQLAlchemy 2.x, psycopg, Alembic, httpx, Natasha и regex, bcrypt, pyjwt, Streamlit, Pytest, Locust, `setuptools<81`.
 - Конвейер на чистом Python (без LangGraph). LLM только по внешнему API. Без Docker.
 - Другая библиотека или сервис — только с обоснованием в ADR и согласия пользователя.
 - Права проверяет API, а не консоль Streamlit.
@@ -22,6 +22,7 @@
 - Коммиты и push делает пользователь.
 - `.env` не читать и не выводить; список переменных — в `.env.example`.
 - Итог работы — до 6 строк и вопросы.
+- Отвечать пользователю и писать документы только на русском.
 
 ## Код
 - Простой читаемый код, без абстракций «на будущее»; type hints; комментарии объясняют «почему».

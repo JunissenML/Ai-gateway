@@ -1,55 +1,55 @@
-# Выжимка для разработки (из SRS v1.2 и ADR v1.1)
+# Выжимка для разработки (из SRS v1.3 и ADR v1.2)
 
-Источник истины: `02_srs.md` и `03_architecture_adr.md`. Если здесь чего-то не хватает, найди раздел через Grep и читай только его. Диаграммы SD-04 (коды ответа) и ER (`policy_rules`) в SRS устарели: верны таблицы и этот файл.
+Источник истины: `02_srs.md` и `03_architecture_adr.md`. Если здесь чего-то не хватает, найди раздел через Grep и читай только его.
 
 ## API
 | Метод | Роль | Кратко |
 |---|---|---|
-| POST /v1/chat/completions | client (svc-токен) | формат OpenAI; в сообщениях `origin` (в H1 `user`) |
+| POST /v1/chat/completions | client (svc-токен) | формат OpenAI; `content` каждого сообщения — только строка; проверяются и маскируются все сообщения всех ролей (system/user/assistant) и вся история; `origin` необязателен (по умолчанию `user`); `model` игнорируется (берётся `LLM_MODEL`); `stream: true`, поле `tools` и `content`-массив → 400 |
 | POST /admin/auth/token | — | username, password → access_token, role, expires_in 3600 |
 | GET, POST /admin/policies | policy_admin | фильтры category, enabled, limit, offset |
-| PUT, PATCH, DELETE /admin/policies/{id} | policy_admin | PUT целиком, PATCH `enabled`, DELETE 204 |
-| GET /admin/audit, /admin/audit/{id} | auditor, policy_admin | фильтры from, to, decision_type, category, session_id, limit, offset |
+| PUT, PATCH, DELETE /admin/policies/{id} | policy_admin | PUT целиком, PATCH `enabled`, DELETE 204; встроенную (предустановленную) политику нельзя изменить/выключить/удалить → 409 |
+| GET /admin/audit, /admin/audit/{id} | auditor, policy_admin | фильтры from, to, decision_type, category, session_id, limit, offset; `decision_type` включает `policy_change` |
+| GET /health | — | 200 ok, 503 без БД |
+| GET / | — | страница чата (src/web/) |
 
-- Ответ прокси: `id`, `session_id`, `decision`; при pass/masked — `choices`, `usage`; при blocked/error — `message`.
-- Заголовки ответа: X-Request-Id, X-Session-Id, X-Gateway-Decision.
-- Клиент определяется только по svc-токену; чужой `client_id` или `X-Client-Id` → 403. `session_id` создаёт сервер.
-- Коды: 200 для pass, masked, blocked (включая недоступность LLM); 503 для error; 400, 401, 403, 404, 409, 422 (политика не прошла проверку).
+- Ответ прокси: `id`, `session_id`, `decision`; при pass/masked — `choices`, `usage`; при blocked — `choices[0].message` с `finish_reason = "content_filter"`; при unavailable/error — `message`.
+- Заголовки ответа: X-Request-Id, X-Session-Id, X-Gateway-Decision (значения: pass | masked | blocked | unavailable | error).
+- Клиент определяется только по svc-токену; чужой `client_id` или `X-Client-Id` → 403. `session_id` создаёт сервер. `origin` необязателен, по умолчанию `user`.
+- Коды: 200 для pass, masked, blocked; 503 для unavailable (недоступность LLM — не блокировка) и error (технический сбой); 400 (некорректный запрос, включая stream/tools/content-массив), 401, 403, 404, 409 (встроенная политика неизменяема), 422 (политика не прошла проверку).
 - Ошибка: `{"error": {"code", "message", "request_id", "session_id"}}`. Отказы без деталей.
 - Изменять журнал аудита нельзя.
+- DEMO_MODE=true: в ответе прокси debug {masked_messages, detected_types}; по умолчанию false.
 
 ## Конвейер
-1. Проверка входа: injection, запрещённые категории → block.
-2. Маскирование PII; секреты → block.
-3. Вызов LLM (таймаут 30 с); ошибка → 200, blocked.
+1. Проверка входа (все сообщения всех ролей и вся история): injection, запрещённые категории → block.
+2. Маскирование PII во всех сообщениях; секреты → block. Номер плейсхолдера не должен совпадать со строками `<TYPE_N>` из запроса клиента. При пересечении детекций приоритет: сначала типы с проверкой контрольной суммы (карта, ИНН, СНИЛС), затем более длинный фрагмент.
+3. Вызов LLM (таймаут 30 с); ошибка/таймаут → 503, unavailable (недоступность сервиса, не блокировка).
 4. Проверка ответа: категории, утечка → безопасная замена.
-5. Маскирование новых PII в ответе.
-6. Демаскирование только плейсхолдеров сеанса; неизвестный не трогать, зафиксировать аномалию.
+5. Маскирование новых PII в ответе необратимой меткой `[СКРЫТО:TYPE]` (в карту не попадает, не демаскируется).
+6. Демаскирование только записей карты текущего запроса; строки вида `<TYPE_N>` не из карты не трогать, зафиксировать аномалию.
 7. Аудит каждого решения, затем ответ.
 
-Приоритет: block > mask > pass. Сбой детектора, БД или записи аудита → 503, error, ничего не выдавать.
+Приоритет: block > mask > pass. Сбой детектора, БД или записи аудита → 503, error, ничего не выдавать. Недоступность БД: инцидент пишется в файловый лог без PII (в БД записать нельзя), запрос всё равно отклоняется. Встроенные детекторы работают всегда; политика задаёт только действие (mask/block).
 
-## Данные (7 таблиц)
-- clients: client_id, name, profile_id, created_at
+## Данные (6 таблиц)
+- clients: client_id, name, token_hash (SHA-256 от svc-токена; сам токен не хранится), profile_id, created_at
 - policy_profiles: profile_id, name (unique), created_at; в H1 один `default`
-- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}], enabled, updated_at
+- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}] — тип только `keyword` (`regex`/`heuristic`/`ner` — внутренняя реализация встроенных детекторов, не пользовательские правила), enabled, updated_at
 - detection_types: type_id, category, display_name, default_action
 - sessions: session_id, client_id, started_at, ended_at, origin
-- masking_map: map_id, session_id, placeholder (unique в сеансе), original_ref (AES-256-GCM, свой IV), pii_type
-- audit_events: record_id, timestamp, session_id, client_id, decision_type, category, request_id
+- audit_events: record_id, timestamp, actor, session_id (NULL для админ-операций), client_id (NULL для админ-операций), decision_type (pass, masked, blocked, unavailable, error, policy_change), category, old_value (jsonb), new_value (jsonb), request_id
 
-Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карты завершённых сеансов удаляются (раз в час). Аудит хранится 90 дней.
+Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карта маскирования в БД не хранится: она живёт только в памяти в `PipelineContext` одного запроса (ADR-003). Аудит хранится 90 дней.
 
 ## Детекторы
 - Natasha: ФИО, адрес. Regex: телефон, e-mail, паспорт, СНИЛС, ИНН, карта (контрольные суммы и Луна).
 - Секреты: API-ключ, пароль, токен, строка подключения. Injection: правила и эвристики.
-- Плейсхолдеры `<PERSON_N>`, `<PHONE_N>`, `<EMAIL_N>`, `<PASSPORT_N>`, `<SNILS_N>`, `<INN_N>`, `<CARD_N>`, `<ADDRESS_N>`.
+- Плейсхолдеры `<PERSON_N>`, `<PHONE_N>`, `<EMAIL_N>`, `<PASSPORT_N>`, `<SNILS_N>`, `<INN_N>`, `<CARD_N>`, `<ADDRESS_N>`. Новые PII из ответа LLM — `[СКРЫТО:TYPE]` (TYPE: PHONE, EMAIL, PERSON и т.п.), необратимо.
 - Recall: секреты и СНИЛС/ИНН/карта ≥ 95%, прочие PII ≥ 90%, injection ≥ 80%; FPR ≤ 5%.
 
 ## НФТ
 p95 ≤ 300 мс без LLM; ≥ 5 запросов/с; ОЗУ ≤ 4 ГБ; покрытие критичных путей ≥ 80%; LLM в тестах мокается; пароли только bcrypt; токены не хранятся открыто.
 
 ## Пробелы: не решать самому, спросить пользователя
-- Где хранить svc-токен клиента: в таблице clients нет поля. Предложение: `token_hash`. Нужно до E4.
-- Кто изменил политику: в audit_events нет поля. Предложение: `actor`, а session_id и client_id сделать необязательными. Нужно до E1.
-- Как определять forbidden_content: детектора в ADR нет. Предложение: ключевые слова из policies.rules. Нужно до E2.
+- Открытых пробелов нет: ранее перечисленные (хранение svc-токена клиента, исполнитель изменения политики, определение forbidden_content) закрыты решениями — см. `clients.token_hash`, поля `actor`/`old_value`/`new_value` и `decision_type = "policy_change"` в `audit_events`, правила типа `keyword` в `policies.rules`.

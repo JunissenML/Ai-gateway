@@ -58,7 +58,7 @@ Copy-Item .env.example .env
 
 ### 3.4 Секреты для `.env`
 ```powershell
-# выполнить дважды: для MASKING_ENCRYPTION_KEY и для JWT_SECRET
+# выполнить один раз: для JWT_SECRET
 python -c "import secrets; print(secrets.token_hex(32))"
 # выполнить для паролей admin и auditor
 python -c "import bcrypt, getpass; print(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt()).decode())"
@@ -75,6 +75,5 @@ python check_env.py
 
 | Где | Что | Предложение |
 |---|---|---|
-| ADR §6.1 | `LLM_API_BASE_URL=https://proxyapi.ru` — адрес сайта, не API | `https://api.proxyapi.ru/v1` |
-| `CLAUDE.md`, стек H1 | Нет `cryptography`, `bcrypt`, `pyjwt`, утверждённых в ADR-003/004 | Добавить в список |
+| `CLAUDE.md`, стек H1 | Указан `cryptography` — после ADR-003 (карта маскирования in-memory) не нужен | Убрать из списка |
 | Стек и ADR | Нет ограничения `setuptools<81` для Natasha | Отразить в ADR-002 |

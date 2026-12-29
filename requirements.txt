@@ -17,8 +17,7 @@ natasha==1.6.0
 # Natasha тянет pymorphy2, которому нужен pkg_resources. В новых setuptools его нет.
 setuptools<81
 
-# Безопасность (ADR-003, ADR-004)
-cryptography
+# Безопасность (ADR-004)
 bcrypt
 pyjwt
 

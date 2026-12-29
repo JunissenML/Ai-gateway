@@ -17,7 +17,7 @@ report(sys.version_info >= (3, 12), f"Python {sys.version.split()[0]}")
 report(sys.prefix != sys.base_prefix, "Виртуальное окружение активировано")
 
 for name in ("fastapi", "uvicorn", "pydantic", "pydantic_settings", "httpx", "sqlalchemy",
-             "psycopg", "alembic", "natasha", "cryptography", "bcrypt", "jwt",
+             "psycopg", "alembic", "natasha", "bcrypt", "jwt",
              "streamlit", "pytest", "locust"):
     # locust импортируем только по метаданным: его импорт патчит стандартную библиотеку
     try:
