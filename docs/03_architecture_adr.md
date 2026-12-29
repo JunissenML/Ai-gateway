@@ -115,6 +115,7 @@ C4Container
     Rel(api, db, "Политики, сеансы<br/>и аудит", "SQL :5432")
     Rel(api, llm, "Маскированный запрос<br/>и ответ модели", "HTTPS (httpx)")
 
+
     UpdateRelStyle(end_user, client_app, $textColor="#FFFFFF", $lineColor="#CCCCCC")
     UpdateRelStyle(end_user, webchat, $textColor="#FFFFFF", $lineColor="#CCCCCC")
     UpdateRelStyle(admin, console, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-30")
@@ -124,7 +125,7 @@ C4Container
     UpdateRelStyle(api, db, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-35", $offsetY="22")
     UpdateRelStyle(api, llm, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="45", $offsetY="-15")
 
-    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 > Все соединения внутри периметра H1 — HTTP без TLS по `localhost` (Шлюз слушает `127.0.0.1:8000`, консоль — `127.0.0.1:8501`). TLS не используется: трафик не покидает хост. Наружу (к Внешнему LLM API) — только HTTPS.

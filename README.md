@@ -66,7 +66,7 @@ C4Container
     UpdateRelStyle(api, db, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="-35", $offsetY="22")
     UpdateRelStyle(api, llm, $textColor="#FFFFFF", $lineColor="#CCCCCC", $offsetX="45", $offsetY="-15")
 
-    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 | Компонент | Технология | Роль в H1 |
