@@ -9,6 +9,7 @@ AI Security Gateway — локальный OpenAI-совместимый про�
 
 *Концепт интерфейса, H1 + H2*
 
+**Русский** | [English](README.en.md)
 
 ## 2. Ключевые возможности H1 MVP
 
