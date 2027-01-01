@@ -7,9 +7,16 @@ from functools import lru_cache
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from src.config.settings import get_settings
+
+
+class Base(DeclarativeBase):
+    """Базовый класс ORM-моделей SQLAlchemy 2.x.
+
+    Через Base.metadata Alembic строит миграции и узнаёт полный список таблиц.
+    """
 
 
 @lru_cache

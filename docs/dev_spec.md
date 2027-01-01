@@ -1,4 +1,4 @@
-# Выжимка для разработки (из SRS v1.3 и ADR v1.2)
+# Выжимка для разработки (из SRS v1.4 и ADR v1.2)
 
 Источник истины: `02_srs.md` и `03_architecture_adr.md`. Если здесь чего-то не хватает, найди раздел через Grep и читай только его.
 
@@ -8,7 +8,7 @@
 | POST /v1/chat/completions | client (svc-токен) | формат OpenAI; `content` каждого сообщения — только строка; проверяются и маскируются все сообщения всех ролей (system/user/assistant) и вся история; `origin` необязателен (по умолчанию `user`); `model` игнорируется (берётся `LLM_MODEL`); `stream: true`, поле `tools` и `content`-массив → 400 |
 | POST /admin/auth/token | — | username, password → access_token, role, expires_in 3600 |
 | GET, POST /admin/policies | policy_admin | фильтры category, enabled, limit, offset |
-| PUT, PATCH, DELETE /admin/policies/{id} | policy_admin | PUT целиком, PATCH `enabled`, DELETE 204; встроенную (предустановленную) политику нельзя изменить/выключить/удалить → 409 |
+| PUT, PATCH, DELETE /admin/policies/{id} | policy_admin | PUT целиком, PATCH `enabled`, DELETE 204; встроенную политику (`is_builtin = true`) нельзя изменить/выключить/удалить → 409 |
 | GET /admin/audit, /admin/audit/{id} | auditor, policy_admin | фильтры from, to, decision_type, category, session_id, limit, offset; `decision_type` включает `policy_change` |
 | GET /health | — | 200 ok, 503 без БД |
 | GET / | — | страница чата (src/web/) |
@@ -35,12 +35,12 @@
 ## Данные (6 таблиц)
 - clients: client_id, name, token_hash (SHA-256 от svc-токена; сам токен не хранится), profile_id, created_at
 - policy_profiles: profile_id, name (unique), created_at; в H1 один `default`
-- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}] — тип только `keyword` (`regex`/`heuristic`/`ner` — внутренняя реализация встроенных детекторов, не пользовательские правила), enabled, updated_at
+- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}] — тип только `keyword` (`regex`/`heuristic`/`ner` — внутренняя реализация встроенных детекторов, не пользовательские правила), enabled, is_builtin (true — создана миграцией, неизменяема → 409; false — пользовательская, по умолчанию), updated_at
 - detection_types: type_id, category, display_name, default_action
 - sessions: session_id, client_id, started_at, ended_at, origin
 - audit_events: record_id, timestamp, actor, session_id (NULL для админ-операций), client_id (NULL для админ-операций), decision_type (pass, masked, blocked, unavailable, error, policy_change), category, old_value (jsonb), new_value (jsonb), request_id
 
-Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карта маскирования в БД не хранится: она живёт только в памяти в `PipelineContext` одного запроса (ADR-003). Аудит хранится 90 дней.
+Стартовые данные (миграции 0001–0002): профиль `default` и четыре встроенные политики (`is_builtin = true`) — pii→mask, secret→block, injection→block, forbidden_content→block; единственное стартовое правило — синтетическое ключевое слово `синтетический-запрет`. Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карта маскирования в БД не хранится: она живёт только в памяти в `PipelineContext` одного запроса (ADR-003). Аудит хранится 90 дней.
 
 ## Детекторы
 - Natasha: ФИО, адрес. Regex: телефон, e-mail, паспорт, СНИЛС, ИНН, карта (контрольные суммы и Луна).
