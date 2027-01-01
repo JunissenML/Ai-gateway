@@ -40,9 +40,10 @@
 ```sql
 CREATE USER gateway WITH PASSWORD 'придумайте_пароль';
 CREATE DATABASE gateway_db OWNER gateway;
+CREATE DATABASE gateway_test_db OWNER gateway;
 \q
 ```
-Пароль берите из латинских букв и цифр: он попадёт в `DATABASE_URL`.
+Пароль берите из латинских букв и цифр: он попадёт в `DATABASE_URL` и в `TEST_DATABASE_URL`.
 
 ### 3.3 Проект
 Положите `requirements.txt`, `.env.example`, `.gitignore`, `check_env.py` в `D:\AI-PROJECT`.
@@ -63,17 +64,10 @@ python -c "import secrets; print(secrets.token_hex(32))"
 # выполнить для паролей admin и auditor
 python -c "import bcrypt, getpass; print(bcrypt.hashpw(getpass.getpass().encode(), bcrypt.gensalt()).decode())"
 ```
-Также впишите `LLM_API_KEY` и пароль БД в `DATABASE_URL`.
+Также впишите `LLM_API_KEY` и пароль БД в `DATABASE_URL` и `TEST_DATABASE_URL`.
 
 ### 3.5 Проверка
 ```powershell
 python check_env.py
 ```
 После успешной проверки зафиксируйте версии: `pip freeze > requirements.lock.txt`.
-
-## 4. Расхождения в документах
-
-| Где | Что | Предложение |
-|---|---|---|
-| `CLAUDE.md`, стек H1 | Указан `cryptography` — после ADR-003 (карта маскирования in-memory) не нужен | Убрать из списка |
-| Стек и ADR | Нет ограничения `setuptools<81` для Natasha | Отразить в ADR-002 |
