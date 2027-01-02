@@ -6,7 +6,7 @@
 |---|---|---|---|
 | [x] | E0. Каркас | структура папок, settings, main, подключение к БД, эндпоинт /health, первый тест | pytest; /health отвечает |
 | [x] | E1. База данных | 6 таблиц, миграция Alembic, профиль default и стартовые политики | alembic upgrade head |
-| [ ] | E1.1. Доработка БД | миграция 0003 по SRS §2.6 (значения category, confidential, CHECK, запрет UPDATE в audit_events); onupdate для policies.updated_at; обновить ожидаемые значения в tests/test_db под 5 политик и 14 типов | upgrade и downgrade проходят; неверное значение и UPDATE аудита отклоняются |
+| [x] | E1.1. Доработка БД | миграция 0003 по SRS §2.6 (значения category, confidential, CHECK, запрет UPDATE в audit_events); onupdate для policies.updated_at; обновить ожидаемые значения в tests/test_db под 5 политик и 14 типов | upgrade и downgrade проходят; неверное значение и UPDATE аудита отклоняются |
 | [ ] | E2. Детекторы | PII, секреты, prompt injection, запрещённые категории, названия компаний и проектов, генератор синтетического набора | тесты Recall и FPR |
 | [ ] | E3. Конвейер | engine, context, проверка входа и ответа, маскирование и демаскирование (карта в памяти), fail-closed | тесты обработчиков и сбоев |
 | [ ] | E4. Прокси API | POST /v1/chat/completions, svc-токен и скрипт создания клиента, сеансы, вызов LLM, аудит | тесты с моком, затем один реальный запрос |
