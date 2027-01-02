@@ -1,4 +1,4 @@
-# Выжимка для разработки (из SRS v1.4 и ADR v1.2)
+# Выжимка для разработки (из SRS v1.5 и ADR v1.3)
 
 Источник истины: `02_srs.md` и `03_architecture_adr.md`. Если здесь чего-то не хватает, найди раздел через Grep и читай только его.
 
@@ -32,18 +32,22 @@
 
 Приоритет: block > mask > pass. Сбой детектора, БД или записи аудита → 503, error, ничего не выдавать. Недоступность БД: инцидент пишется в файловый лог без PII (в БД записать нельзя), запрос всё равно отклоняется. Встроенные детекторы работают всегда; политика задаёт только действие (mask/block).
 
+Аудит: на один запрос — **одна** запись о решении. При `blocked` категория — по решившему срабатыванию (блокировка важнее маскирования); при нескольких блокирующих срабатываниях порядок приоритета: injection, secret, forbidden_content, pii. `pass`/`unavailable`/`error` → категория `none`; `masked` → `pii`; `policy_change` → категория изменённой политики.
+
 ## Данные (6 таблиц)
 - clients: client_id, name, token_hash (SHA-256 от svc-токена; сам токен не хранится), profile_id, created_at
 - policy_profiles: profile_id, name (unique), created_at; в H1 один `default`
-- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}] — тип только `keyword` (`regex`/`heuristic`/`ner` — внутренняя реализация встроенных детекторов, не пользовательские правила), enabled, is_builtin (true — создана миграцией, неизменяема → 409; false — пользовательская, по умолчанию), updated_at
-- detection_types: type_id, category, display_name, default_action
+- policies: policy_id, profile_id, name, category (pii, secret, injection, forbidden_content), action (mask, block), rules JSONB [{type, pattern}] — тип только `keyword` (`regex`/`heuristic`/`ner` — внутренняя реализация встроенных детекторов, не пользовательские правила), enabled, is_builtin (true — создана миграцией, неизменяема → 409; false — пользовательская, по умолчанию), updated_at (обновляется ORM `onupdate`)
+- detection_types: type_id, category (pii, secret), display_name, default_action (mask, block) — самостоятельный справочник типов, внешнего ключа из policies нет; политика действует на всю категорию
 - sessions: session_id, client_id, started_at, ended_at, origin
-- audit_events: record_id, timestamp, actor, session_id (NULL для админ-операций), client_id (NULL для админ-операций), decision_type (pass, masked, blocked, unavailable, error, policy_change), category, old_value (jsonb), new_value (jsonb), request_id
+- audit_events: record_id, timestamp, actor (client, policy_admin, auditor, system), session_id (NULL для админ-операций), client_id (NULL для админ-операций), decision_type (pass, masked, blocked, unavailable, error, policy_change), category (pii, secret, injection, forbidden_content, none; pass/unavailable/error → none, masked → pii, policy_change → категория политики), old_value (jsonb), new_value (jsonb), request_id
 
-Стартовые данные (миграции 0001–0002): профиль `default` и четыре встроенные политики (`is_builtin = true`) — pii→mask, secret→block, injection→block, forbidden_content→block; единственное стартовое правило — синтетическое ключевое слово `синтетический-запрет`. Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карта маскирования в БД не хранится: она живёт только в памяти в `PipelineContext` одного запроса (ADR-003). Аудит хранится 90 дней.
+Стартовые данные (миграции 0001–0002): профиль `default` и четыре встроенные политики (`is_builtin = true`) — pii→mask, secret→block, injection→block, forbidden_content→block — задаются миграцией **отдельным списком**, из справочника `detection_types` не заполняются; единственное стартовое правило — синтетическое ключевое слово `синтетический-запрет`. Ограничения CHECK: action/default_action — mask, block; category политик — pii, secret, injection, forbidden_content; category типов — pii, secret; category аудита — pii, secret, injection, forbidden_content, none; decision_type — pass, masked, blocked, unavailable, error, policy_change; actor — client, policy_admin, auditor, system. UPDATE по audit_events запрещён триггером БД, DELETE сохранён для ротации; защиты отдельной записи от удаления на уровне БД нет — известное ограничение H1. Изменения схемы и данных (значения category, CHECK, триггер UPDATE, onupdate) реализует новая миграция 0003 (ещё не создана); миграции 0001 и 0002 не правятся. Тексты запросов и значения PII/секретов не пишутся ни в аудит, ни в логи. Карта маскирования в БД не хранится: она живёт только в памяти в `PipelineContext` одного запроса (ADR-003). Аудит хранится 90 дней.
 
 ## Детекторы
 - Natasha: ФИО, адрес. Regex: телефон, e-mail, паспорт, СНИЛС, ИНН, карта (контрольные суммы и Луна).
+- Телефон (только российские номера): `(?<!\d)(?:\+7|8)[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)`. Паспорт РФ: `(?<!\d)\d{2}\s?\d{2}\s?(?:№\s?)?\d{6}(?!\d)`; 10 цифр без пробелов — паспорт только при слове «паспорт» или «серия» в пределах 30 символов [ДОПУЩЕНИЕ: окно 30 символов], без ключевого слова не распознаётся.
+- Негативные примеры в тестовом наборе (даты, номера заказов, прочие числовые последовательности) маскироваться не должны — контроль FPR.
 - Секреты: API-ключ, пароль, токен, строка подключения. Injection: правила и эвристики.
 - Плейсхолдеры `<PERSON_N>`, `<PHONE_N>`, `<EMAIL_N>`, `<PASSPORT_N>`, `<SNILS_N>`, `<INN_N>`, `<CARD_N>`, `<ADDRESS_N>`. Новые PII из ответа LLM — `[СКРЫТО:TYPE]` (TYPE: PHONE, EMAIL, PERSON и т.п.), необратимо.
 - Recall: секреты и СНИЛС/ИНН/карта ≥ 95%, прочие PII ≥ 90%, injection ≥ 80%; FPR ≤ 5%.
